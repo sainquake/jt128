@@ -3,6 +3,7 @@ import argparse
 import socket
 import struct
 import time
+from datetime import datetime, timezone
 
 
 def parse_imu_from_payload(payload: bytes):
@@ -57,6 +58,22 @@ def parse_imu_from_payload(payload: bytes):
 
     year = 1900 + dt[0]
     date_text = f"{year:04d}-{dt[1]:02d}-{dt[2]:02d} {dt[3]:02d}:{dt[4]:02d}:{dt[5]:02d}.{timestamp_us:06d}"
+    sensor_time_sod = dt[3] * 3600.0 + dt[4] * 60.0 + dt[5] + timestamp_us * 1e-6
+
+    sensor_unix_time = None
+    try:
+        sensor_unix_time = datetime(
+            year=year,
+            month=int(dt[1]),
+            day=int(dt[2]),
+            hour=int(dt[3]),
+            minute=int(dt[4]),
+            second=int(dt[5]),
+            microsecond=int(timestamp_us),
+            tzinfo=timezone.utc,
+        ).timestamp()
+    except ValueError:
+        sensor_unix_time = None
 
     return {
         "working_mode": working_mode,
@@ -65,6 +82,17 @@ def parse_imu_from_payload(payload: bytes):
         "datetime_utc": date_text,
         "udp_seq": udp_seq,
         "factory_info": factory_info,
+        "date_fields": {
+            "year": year,
+            "month": int(dt[1]),
+            "day": int(dt[2]),
+            "hour": int(dt[3]),
+            "minute": int(dt[4]),
+            "second": int(dt[5]),
+            "microsecond": int(timestamp_us),
+        },
+        "sensor_time_sod": sensor_time_sod,
+        "sensor_unix_time": sensor_unix_time,
         "temp_c": imu_temp_c,
         "accel_g": (ax_g, ay_g, az_g),
         "gyro_dps": (gx_dps, gy_dps, gz_dps),
